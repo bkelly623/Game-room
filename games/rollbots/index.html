@@ -244,7 +244,8 @@ REG.forEach((R,k)=>{const P=(a,b)=>[R.sx*a,R.sz*b];
 /* coin spawn points (fixed, like the real game: learn the map) */
 const SPOTS=[];REG.forEach((R,k)=>{[[12,20],[20,12],[26,30],[30,26],[38,22],[22,38],[46,30],[30,46],[50,48],[40,40],[16,50],[50,16],[34,12],[12,34]].forEach(([a,b])=>SPOTS.push({x:R.sx*a,z:R.sz*b,reg:k}))});
 for(let i=0;i<8;i++){const a=i/8*Math.PI*2;SPOTS.push({x:Math.cos(a)*8,z:Math.sin(a)*8,reg:-1})}
-SPOTS.forEach(s=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.08,20),new THREE.MeshBasicMaterial({color:0xFFD23F,transparent:true,opacity:.18}));m.position.set(s.x,.03,s.z);arena.add(m);s.ring=m});
+for(let i=SPOTS.length-1;i>=0;i--){const sp=SPOTS[i];if(OBST.some(o=>o.r?Math.hypot(sp.x-o.x,sp.z-o.z)<o.r+2:(Math.abs(sp.x-o.x)<o.hw+2&&Math.abs(sp.z-o.z)<o.hd+2)))SPOTS.splice(i,1)}
+SPOTS.forEach(s=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.08,20),new THREE.MeshBasicMaterial({color:0xFFD23F,transparent:true,opacity:.32}));m.position.set(s.x,.03,s.z);arena.add(m);s.ring=m});
 /* energy fences for closed regions */
 function buildFence(k){const R=REG[k],mat=new THREE.MeshBasicMaterial({color:0xFF3A6A,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false});
  const gx=new THREE.Mesh(new THREE.PlaneGeometry(HALF-PLAZA,3),mat);gx.position.set(R.sx*(PLAZA+(HALF-PLAZA)/2),1.5,0);arena.add(gx);
@@ -295,7 +296,16 @@ let shake=0;
 /* ======================= coins, power cores, bullets ======================= */
 const coinGeo=new THREE.CylinderGeometry(.55,.55,.16,20),coinMat=new THREE.MeshStandardMaterial({color:0xFFC21F,metalness:.75,roughness:.25,emissive:0xFF9F00,emissiveIntensity:.55});
 const COINS=[];
-function addCoin(x,z,val,vx,vz){const m=new THREE.Mesh(coinGeo,coinMat);m.rotation.x=Math.PI/2;m.position.set(x,1,z);m.castShadow=true;scene.add(m);const c={m,x,z,val:val||1,vx:vx||0,vz:vz||0,vy:vx?7:0,y:1,t:0,age:0};if(val>=5){m.scale.setScalar(1.45)}COINS.push(c);return c}
+const beamGeo=new THREE.CylinderGeometry(.6,.6,30,12,1,true),dropMat=new THREE.MeshBasicMaterial({color:0xFFD23F,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const DROPS=[];
+/* a coin drop: a gold light beam marks the pad, then the coin falls down it */
+function dropCoin(sp,val){const b=new THREE.Mesh(beamGeo,dropMat.clone());b.position.set(sp.x,15,sp.z);scene.add(b);DROPS.push({b,sp,val,t:0})}
+function dropTick(dt){for(let i=DROPS.length-1;i>=0;i--){const d=DROPS[i];d.t+=dt;d.b.material.opacity=.35*(1-Math.max(0,d.t-1)/0.6)*(.7+.3*Math.sin(d.t*20));
+  if(d.t>=.9&&!d.c){d.c=addCoin(d.sp.x,d.sp.z,d.val,0,0);d.c.y=16;d.c.vy=-2}
+  if(d.t>1.6){scene.remove(d.b);d.b.material.dispose();DROPS.splice(i,1)}}}
+function coinWave(n){const open=SPOTS.filter(s=>(s.reg<0||!closed.has(s.reg))&&!COINS.some(c=>Math.hypot(c.x-s.x,c.z-s.z)<1.5)&&!DROPS.some(d=>d.sp===s));for(const sp of shuf(open).slice(0,n))dropCoin(sp,rnd()<.18?5:1)}
+const shuf=a=>a.slice().sort(()=>rnd()-.5);
+function addCoin(x,z,val,vx,vz){const m=new THREE.Mesh(coinGeo,coinMat);m.rotation.order='YXZ';m.rotation.x=Math.PI/2-.55;m.scale.setScalar(1.6);m.position.set(x,1,z);m.castShadow=true;scene.add(m);const c={m,x,z,val:val||1,vx:vx||0,vz:vz||0,vy:vx?7:0,y:1,t:0,age:0};if(val>=5){m.scale.setScalar(2.2)}COINS.push(c);return c}
 function removeCoin(i){scene.remove(COINS[i].m);COINS.splice(i,1)}
 const CORES=[];const coreMat=new THREE.MeshStandardMaterial({color:0x38E8FF,emissive:0x38E8FF,emissiveIntensity:1.8,metalness:.3,roughness:.2});
 function addCore(){const open=SPOTS.filter(s=>s.reg===-1||!closed.has(s.reg));const s=pick(open);const g=new THREE.Group();const box=new THREE.Mesh(new THREE.OctahedronGeometry(1.1,0),coreMat);box.position.y=1.8;g.add(box);
@@ -311,7 +321,7 @@ const BOTPAINT=['#FF4F4F','#FFD23F','#3EE68A','#B45CFF','#FF8A1F','#FF4FA3','#1F
 let P=[],me=null,round=0,roundT=0,state='title',paused=false,closed=new Set(),pendingClose=-1,closeAt=0,coreT=0,coinT=0,last=performance.now(),lab={};
 const ROUNDS=[{t:75,keep:6},{t:70,keep:4},{t:65,keep:2},{t:60,keep:1}];
 function mkPlayer(o){const w=WEAPONS[o.type];const v=buildBot(o.paint,o.type,o.name,o.me);return Object.assign({x:0,z:0,vx:0,vz:0,face:0,aim:0,hp:100,maxHp:100,coins:0,total:0,marble:false,morphCd:0,morphT:0,fireCd:0,dead:false,out:false,respawn:0,slow:0,v,deaths:0,kills:0,ai:{t:0,goal:null,flee:false},pw:{},up:{},speedMul:1},o,{w})}
-function startMatch(){P.forEach(p=>scene.remove(p.v.root));P=[];closed=new Set();fences.forEach(f=>arena.remove(f));fences.length=0;REG.forEach((R,k)=>chunks[k].forEach(c=>{c.position.y=-1.5;c.rotation.set(0,0,0);c.visible=true}));OBST.forEach(o=>{o.mesh.visible=true;o.mesh.position.y=0});
+function startMatch(){NAV=null;P.forEach(p=>scene.remove(p.v.root));P=[];closed=new Set();fences.forEach(f=>arena.remove(f));fences.length=0;REG.forEach((R,k)=>chunks[k].forEach(c=>{c.position.y=-1.5;c.rotation.set(0,0,0);c.visible=true}));OBST.forEach(o=>{o.mesh.visible=true;o.mesh.position.y=0});
  COINS.splice(0).forEach(c=>scene.remove(c.m));CORES.splice(0).forEach(c=>scene.remove(c.g));
  const lvl=S.wl[S.sel]||1;me=mkPlayer({me:true,name:'YOU',paint:S.paint,type:S.sel,rar:rarOf(lvl),wlv:lvl});P.push(me);
  const names=NAMES.slice().sort(()=>rnd()-.5);const plv=S.lvl;
@@ -320,17 +330,33 @@ function startMatch(){P.forEach(p=>scene.remove(p.v.root));P=[];closed=new Set()
 function spawnPos(){for(let k=0;k<60;k++){const s=pick(SPOTS);if(s.reg>=0&&closed.has(s.reg))continue;const x=s.x+ri(-3,3),z=s.z+ri(-3,3);if(!blocked(x,z,1.3)&&!P.some(p=>!p.out&&!p.dead&&Math.hypot(p.x-x,p.z-z)<6))return{x,z}}return{x:ri(-6,6),z:ri(-6,6)}}
 function startRound(){const R=ROUNDS[round];roundT=R.t;state='count';coreT=12;coinT=0;
  P.forEach(p=>{if(p.out){p.v.root.visible=false;return}p.coins=0;p.dead=false;p.marble=false;setMarble(p,false,true);p.maxHp=100+(p.me?lab.hp:round*8);p.hp=p.maxHp;const s=spawnPos();p.x=s.x;p.z=s.z;p.v.root.visible=true;p.pw={}});
- COINS.splice(0).forEach(c=>scene.remove(c.m));for(let i=0;i<28;i++){const s=pick(SPOTS);if(s.reg>=0&&closed.has(s.reg))continue;addCoin(s.x,s.z,rnd()<.15?5:1)}
+ COINS.splice(0).forEach(c=>scene.remove(c.m));DROPS.splice(0).forEach(d=>scene.remove(d.b));coinWave(26)
  $('#hud').hidden=false;banner(`ROUND ${round+1}`,round===3?'FINAL ROUND! Most coins wins it all!':`Grab the most coins! Bottom ${aliveCount()-R.keep} get knocked out.`);sfx('horn');
  let n=3;const cd=()=>{if(n>0){banner(String(n),'');n--;setTimeout(cd,750)}else{banner('GO!','');setTimeout(()=>banner('',''),600);state='play'}};setTimeout(cd,1700)}
 const aliveCount=()=>P.filter(p=>!p.out).length;
 function banner(t,s){const b=$('#banner');b.innerHTML=t?`${esc(t)}${s?`<small>${esc(s)}</small>`:''}`:'';}
+function popText(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;top:44%;transform:translate(-50%,0);font:400 30px Russo One,Impact,sans-serif;color:#FFD23F;text-shadow:0 3px 0 #7A4A00;pointer-events:none;z-index:9;transition:all .7s ease-out';document.body.appendChild(e);requestAnimationFrame(()=>{e.style.top='34%';e.style.opacity='0'});setTimeout(()=>e.remove(),750)}
 let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ======================= collisions ======================= */
 function blocked(x,z,r){if(Math.abs(x)>HALF-r||Math.abs(z)>HALF-r)return true;const g=regionOf(x,z);if(g>=0&&closed.has(g))return true;
  for(const o of OBST){if(o.reg>=0&&closed.has(o.reg))continue;if(o.r){if(Math.hypot(x-o.x,z-o.z)<o.r+r)return true}else if(Math.abs(x-o.x)<o.hw+r&&Math.abs(z-o.z)<o.hd+r)return true}return false}
-function moveUnit(p,dx,dz){const r=1.15;if(!blocked(p.x+dx,p.z,r))p.x+=dx;else if(p.marble&&Math.abs(dx)>.01)p.vx*=-.4;if(!blocked(p.x,p.z+dz,r))p.z+=dz;else if(p.marble&&Math.abs(dz)>.01)p.vz*=-.4}
+const UR=1.15;
+function pushOut(p){let nx=0,nz=0;
+ for(const o of OBST){if(o.reg>=0&&closed.has(o.reg))continue;
+  if(o.r){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),m=o.r+UR;if(d<m){const k=d>1e-4?1/d:0,ux=d>1e-4?dx*k:1,uz=d>1e-4?dz*k:0;p.x=o.x+ux*m;p.z=o.z+uz*m;nx+=ux;nz+=uz}}
+  else{const cx=Math.max(o.x-o.hw,Math.min(p.x,o.x+o.hw)),cz=Math.max(o.z-o.hd,Math.min(p.z,o.z+o.hd)),dx=p.x-cx,dz=p.z-cz,d=Math.hypot(dx,dz);
+   if(d<UR){if(d>1e-4){p.x=cx+dx/d*UR;p.z=cz+dz/d*UR;nx+=dx/d;nz+=dz/d}
+    else{const pl=p.x-(o.x-o.hw),pr=(o.x+o.hw)-p.x,pt=p.z-(o.z-o.hd),pb=(o.z+o.hd)-p.z,mn=Math.min(pl,pr,pt,pb);
+     if(mn===pl){p.x=o.x-o.hw-UR;nx-=1}else if(mn===pr){p.x=o.x+o.hw+UR;nx+=1}else if(mn===pt){p.z=o.z-o.hd-UR;nz-=1}else{p.z=o.z+o.hd+UR;nz+=1}}}}}
+ const lim=HALF-UR;if(p.x<-lim){p.x=-lim;nx+=1}if(p.x>lim){p.x=lim;nx-=1}if(p.z<-lim){p.z=-lim;nz+=1}if(p.z>lim){p.z=lim;nz-=1}
+ return[nx,nz]}
+function moveUnit(p,dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.5));
+ for(let i=0;i<steps;i++){const ox=p.x,oz=p.z;p.x+=dx/steps;p.z+=dz/steps;
+  /* fallen-away zones are walled off by the energy fence */
+  const g=regionOf(p.x,p.z);if(g>=0&&closed.has(g)&&!(regionOf(ox,oz)===g)){const gx=regionOf(p.x,oz),gz=regionOf(ox,p.z);if(gx>=0&&closed.has(gx))p.x=ox;if(gz>=0&&closed.has(gz))p.z=oz;const g2=regionOf(p.x,p.z);if(g2>=0&&closed.has(g2)){p.x=ox;p.z=oz}}
+  const[nx,nz]=pushOut(p);const L=Math.hypot(nx,nz);
+  if(L>0){const ux=nx/L,uz=nz/L,vn=p.vx*ux+p.vz*uz;if(vn<0){const b=p.marble?1.5:1;p.vx-=vn*ux*b;p.vz-=vn*uz*b}}}}
 function losClear(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/1.2);for(let i=1;i<n;i++){const t=i/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;for(const o of OBST){if(o.reg>=0&&closed.has(o.reg))continue;if(o.r?Math.hypot(x-o.x,z-o.z)<o.r*.8:(Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd))return false}}return true}
 
 /* ======================= combat ======================= */
@@ -364,6 +390,19 @@ function bulletTick(dt){for(let i=BUL.length-1;i>=0;i--){const b=BUL[i];b.x+=b.v
 
 /* ======================= bot brains ======================= */
 function nearestEnemy(p,range){let best=null,bd=range;for(const t of P){if(t===p||t.dead||t.out)continue;const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<bd&&losClear(p.x,p.z,t.x,t.z)){bd=d;best=t}}return best}
+/* nav grid: 2m cells; a cell is open if a bot fits there */
+const NC=2,NN=Math.ceil(HALF*2/NC);let NAV=null;
+const cellOf=(x,z)=>[Math.max(0,Math.min(NN-1,Math.floor((x+HALF)/NC))),Math.max(0,Math.min(NN-1,Math.floor((z+HALF)/NC)))];
+const cellPos=(i,j)=>[-HALF+(i+.5)*NC,-HALF+(j+.5)*NC];
+function buildNav(){NAV=new Uint8Array(NN*NN);for(let j=0;j<NN;j++)for(let i=0;i<NN;i++){const[x,z]=cellPos(i,j);NAV[j*NN+i]=blocked(x,z,UR+.25)?1:0}}
+function findPath(ax,az,bx,bz){if(!NAV)buildNav();let[si,sj]=cellOf(ax,az),[gi,gj]=cellOf(bx,bz);
+ const near=(i,j)=>{if(!NAV[j*NN+i])return[i,j];for(let r=1;r<6;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<NN&&b<NN&&!NAV[b*NN+a])return[a,b]}return[i,j]};
+ [gi,gj]=near(gi,gj);[si,sj]=near(si,sj);const N=NN*NN,g=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),closedS=new Uint8Array(N);const open=[[0,sj*NN+si]];g[sj*NN+si]=0;const goal=gj*NN+gi;let it=0;
+ while(open.length&&it++<4000){let bi=0;for(let k=1;k<open.length;k++)if(open[k][0]<open[bi][0])bi=k;const cur=open.splice(bi,1)[0][1];if(cur===goal)break;if(closedS[cur])continue;closedS[cur]=1;const ci=cur%NN,cj=(cur-ci)/NN;
+  for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=ci+di,nj=cj+dj;if(ni<0||nj<0||ni>=NN||nj>=NN)continue;const n=nj*NN+ni;if(NAV[n])continue;if(di&&dj&&(NAV[cj*NN+ni]||NAV[nj*NN+ci]))continue;
+   const ng=g[cur]+(di&&dj?1.414:1);if(ng<g[n]){g[n]=ng;from[n]=cur;open.push([ng+Math.hypot(gi-ni,gj-nj),n])}}}
+ if(from[goal]<0&&goal!==sj*NN+si)return null;const path=[];let c=goal;while(c>=0&&c!==sj*NN+si){const ci=c%NN;path.push(cellPos(ci,(c-ci)/NN));c=from[c]}path.reverse();path.push([bx,bz]);return path}
+const clearLine=(ax,az,bx,bz)=>{const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.8);for(let i=1;i<=n;i++){const t=i/n;if(blocked(ax+(bx-ax)*t,az+(bz-az)*t,UR+.1))return false}return true};
 function botThink(p,dt){const A=p.ai;A.t-=dt;
  const low=p.hp<p.maxHp*.35;if(low&&!p.marble&&p.morphCd<=0&&rnd()<.6)tryMorph(p);if(p.marble&&p.hp>p.maxHp*.85&&p.morphCd<=0)tryMorph(p);
  if(A.t<=0){A.t=.4+rnd()*.5;
@@ -373,12 +412,17 @@ function botThink(p,dt){const A=p.ai;A.t-=dt;
   for(const c of CORES){const d=Math.hypot(c.x-p.x,c.z-p.z);const s=30-d;if(s>bs){bs=s;goal={x:c.x,z:c.z}}}
   if(!low&&!p.marble)for(const t of P){if(t===p||t.dead||t.out)continue;const d=Math.hypot(t.x-p.x,t.z-p.z);const s=t.coins*2.2+(t.me?4:0)-d*.9-(t.hp/t.maxHp)*8;if(s>bs&&d<30){bs=s;goal={x:t.x,z:t.z,t}}}
   if(pendingClose>=0&&regionOf(p.x,p.z)===pendingClose)goal={x:0,z:0};
-  A.goal=goal||{x:ri(-30,30),z:ri(-30,30)}}
- const g=A.goal;let dx=g.x-p.x,dz=g.z-p.z;const d=Math.hypot(dx,dz)||1;
- if(g.t&&d<p.w.range*.6&&!p.marble){const s=Math.sin(performance.now()/600+p.x);dx=-dz/d*s*3;dz=dx/d*s*3}
+  const ng=goal||A.goal&&!A.goal.t&&Math.hypot(A.goal.x-p.x,A.goal.z-p.z)>4&&A.goal||(()=>{const sp=pick(SPOTS.filter(x=>x.reg<0||!closed.has(x.reg)));return{x:sp.x,z:sp.z}})();
+  if(!A.goal||Math.hypot(ng.x-A.goal.x,ng.z-A.goal.z)>3||!A.path){A.path=null}A.goal=ng}
+ /* unstick: if a bot has barely moved for a second while trying to go somewhere, re-plan around whatever is in the way */
+ A.chk=(A.chk||0)-dt;if(A.chk<=0){const moved=Math.hypot(p.x-(A.lx||p.x),p.z-(A.ly||p.z));if(moved<1.2&&Math.hypot(A.goal.x-p.x,A.goal.z-p.z)>3){A.path=null;A.stuck=(A.stuck||0)+1;if(A.stuck>2){const sp=pick(SPOTS);A.goal={x:sp.x,z:sp.z};A.stuck=0}}else A.stuck=0;A.lx=p.x;A.ly=p.z;A.chk=1}
+ if(!A.path||A.repath<=0){A.path=clearLine(p.x,p.z,A.goal.x,A.goal.z)?[[A.goal.x,A.goal.z]]:findPath(p.x,p.z,A.goal.x,A.goal.z)||[[A.goal.x,A.goal.z]];A.repath=1.2}
+ A.repath-=dt;if(A.goal.t){A.path[A.path.length-1]=[A.goal.t.x,A.goal.t.z]}
+ /* follow the path, skipping waypoints we can already see past */
+ while(A.path.length>1&&(Math.hypot(A.path[0][0]-p.x,A.path[0][1]-p.z)<1.4||clearLine(p.x,p.z,A.path[1][0],A.path[1][1])))A.path.shift();
+ const wp=A.path[0],g=A.goal;let dx=wp[0]-p.x,dz=wp[1]-p.z;const d=Math.hypot(dx,dz)||1;
+ if(g.t&&A.path.length===1&&d<p.w.range*.6&&!p.marble&&clearLine(p.x,p.z,g.t.x,g.t.z)){const s=Math.sin(performance.now()/600+p.x);dx=-dz/d*s*3;dz=dx/d*s*3}
  const sp=(p.marble?14.5:9)*(p.slow>0?.6:1)*(1+round*.04);let mx=dx/d,mz=dz/d;
- /* steer around cover */
- const ahead=1.8;if(blocked(p.x+mx*ahead,p.z+mz*ahead,1.15)){const L=blocked(p.x+(mx*.7-mz*.7)*ahead,p.z+(mz*.7+mx*.7)*ahead,1.15);[mx,mz]=L?[mx*.3+mz,mz*.3-mx]:[mx*.3-mz,mz*.3+mx]}
  if(d>1){p.vx+=(mx*sp-p.vx)*Math.min(1,dt*6);p.vz+=(mz*sp-p.vz)*Math.min(1,dt*6)}else{p.vx*=.8;p.vz*=.8}}
 
 /* ======================= input ======================= */
@@ -397,11 +441,11 @@ async function hitCore(i){const c=CORES[i];scene.remove(c.g);CORES.splice(i,1);s
  else{const lose=Math.min(me.coins,5);me.coins-=lose;for(let k=0;k<lose;k++){const a=rnd()*6.28;addCoin(me.x,me.z,1,Math.cos(a)*6,Math.sin(a)*6)}toast(`⚡ ZAP! The core shorted out${lose?` and knocked ${lose} coins loose`:''}. Read carefully next time!`);spark(me.x,1.5,me.z,0x38E8FF,14,9,.6,.5)}}
 
 /* ======================= main loop ======================= */
-let hitFlash=0,camX=0,camZ=20;
+let hitFlash=0,camX=0,camZ=20;const tgtRing=new THREE.Mesh(new THREE.RingGeometry(1.7,2.05,36),new THREE.MeshBasicMaterial({color:0xFF3A3A,transparent:true,opacity:.85,depthWrite:false}));tgtRing.rotation.x=-Math.PI/2;tgtRing.position.y=.06;tgtRing.visible=false;scene.add(tgtRing);
 function tick(dt){
  if(state==='play'){roundT-=dt;
   if(round>0&&pendingClose>=0&&performance.now()>closeAt)collapse(pendingClose);
-  coinT-=dt;if(coinT<=0){coinT=.55-round*.06;const open=SPOTS.filter(s=>s.reg<0||!closed.has(s.reg));const s=pick(open);if(!COINS.some(c=>Math.hypot(c.x-s.x,c.z-s.z)<1)&&COINS.length<70)addCoin(s.x,s.z,rnd()<.12?5:1)}
+  coinT-=dt;if(coinT<=0){coinT=4.5-round*.4;if(COINS.length<55)coinWave(4+round)}
   coreT-=dt;if(coreT<=0&&CORES.length<1){coreT=16+rnd()*6;addCore()}
   if(roundT<=0){endRound();return}}
  if(state!=='play'&&state!=='count')return;
@@ -416,21 +460,22 @@ function tick(dt){
   if(p.marble){p.hp=Math.min(p.maxHp,p.hp+dt*(9*(p.me?lab.regen:1)));const sp=Math.hypot(p.vx,p.vz);if(sp>.1){const ax=new THREE.Vector3(p.vz,0,-p.vx).normalize();p.v.ball.rotateOnWorldAxis(ax,sp*dt/1.15)}
    if(p.me&&lab.spiky)for(const t of P){if(t===p||t.dead||t.out)continue;if(Math.hypot(t.x-p.x,t.z-p.z)<2.4&&(t.spikeT||0)<=0){t.spikeT=.5;damage(t,12,p);spark(t.x,1.2,t.z,0x7FF5FF,6,6,.5,.3)}}}
   else{p.hp=Math.min(p.maxHp,p.hp+dt*1.2);const tgt=state==='play'?nearestEnemy(p,p.w.range):null;
+   if(p.me){tgtRing.visible=!!tgt;if(tgt){tgtRing.position.x=tgt.x;tgtRing.position.z=tgt.z;tgtRing.rotation.z+=dt*3}}
    if(tgt){p.aim=Math.atan2(tgt.x-p.x,tgt.z-p.z);if(p.fireCd<=0){p.fireCd=1/(p.w.rate*(p.me?lab.rate:1));fire(p,tgt)}}
    else{const sp=Math.hypot(p.vx,p.vz);if(sp>.5)p.aim=Math.atan2(p.vx,p.vz)}}
   for(const t of P)if(t.spikeT>0)t.spikeT-=dt/ P.length;
   /* coins */
   const mag=(p.pw.magnet>0?9:2)*(p.me?lab.mag:1);
-  for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];if(c.vy||c.t<.35)continue;const d=Math.hypot(c.x-p.x,c.z-p.z);if(d<mag&&d>1.4){c.x+=(p.x-c.x)/d*dt*18;c.z+=(p.z-c.z)/d*dt*18}if(d<1.6){p.coins+=c.val;p.total+=c.val;if(p.me){sfx('coin');spark(c.x,1.2,c.z,0xFFD23F,5,5,.45,.35)}removeCoin(i)}}
+  for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];if(c.vy||c.y>1.2||c.t<.35)continue;const d=Math.hypot(c.x-p.x,c.z-p.z);if(d<mag&&d>1.4){c.x+=(p.x-c.x)/d*dt*18;c.z+=(p.z-c.z)/d*dt*18}if(d<1.6){p.coins+=c.val;p.total+=c.val;if(p.me){sfx('coin');spark(c.x,1.2,c.z,0xFFD23F,5,5,.45,.35);popText('+'+c.val)}removeCoin(i)}}
   if(p.me)for(let i=CORES.length-1;i>=0;i--){if(Math.hypot(CORES[i].x-p.x,CORES[i].z-p.z)<2.2){hitCore(i);break}}
   else for(let i=CORES.length-1;i>=0;i--){if(Math.hypot(CORES[i].x-p.x,CORES[i].z-p.z)<2.2){const c=CORES[i];scene.remove(c.g);CORES.splice(i,1);if(rnd()<.55){const pw=pick(POWERS);if(pw.k==='jack')p.coins+=15;else p.pw[pw.k]=pw.t}break}}
   /* falling into a collapsing region */
   const rg=regionOf(p.x,p.z);if(rg>=0&&closed.has(rg)&&!p.dead){kill(p,null)}
  }
  /* unit-unit push */
- for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];if(a.out||b.out||a.dead||b.dead)continue;const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){const push=(2.3-d)/2;a.x-=dx/d*push;a.z-=dz/d*push;b.x+=dx/d*push;b.z+=dz/d*push}}
- bulletTick(dt);
- for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];c.t+=dt;c.age+=dt;if(c.vy||c.y>1){c.vy-=22*dt;c.y+=c.vy*dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.vx*=.97;c.vz*=.97;if(blocked(c.x,c.z,.4)){c.x-=c.vx*dt*2;c.z-=c.vz*dt*2;c.vx*=-.5;c.vz*=-.5}if(c.y<=1){c.y=1;c.vy=0;c.vx=c.vz=0}}c.m.position.set(c.x,c.y+Math.sin(c.age*3+c.x)*.15,c.z);c.m.rotation.z+=dt*3}
+ for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];if(a.out||b.out||a.dead||b.dead)continue;const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){const push=(2.3-d)/2;a.x-=dx/d*push;a.z-=dz/d*push;b.x+=dx/d*push;b.z+=dz/d*push;pushOut(a);pushOut(b)}}
+ bulletTick(dt);dropTick(dt);
+ for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];c.t+=dt;c.age+=dt;if(c.vy||c.y>1){c.vy-=22*dt;c.y+=c.vy*dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.vx*=.97;c.vz*=.97;if(blocked(c.x,c.z,.4)){c.x-=c.vx*dt*2;c.z-=c.vz*dt*2;c.vx*=-.5;c.vz*=-.5}if(c.y<=1){c.y=1;c.vy=0;c.vx=c.vz=0}}c.m.position.set(c.x,c.y+Math.sin(c.age*3+c.x)*.15,c.z);c.m.rotation.y+=dt*3.5}
  for(const c of CORES){c.t+=dt;c.box.rotation.y+=dt*1.6;c.box.position.y=1.8+Math.sin(c.t*2.5)*.3}
 }
 function animate(p,t,dt){const V=p.v;V.root.position.set(p.x,0,p.z);if(p.dead||p.out)return;
@@ -469,7 +514,7 @@ let hudT=0;function hud(t){hudT++;
  if(hitFlash>0){hitFlash-=.02;canvas.style.filter=`saturate(${1+hitFlash*2}) brightness(${1+hitFlash})`}else if(canvas.style.filter)canvas.style.filter=''}
 
 /* ======================= rounds, regions, lab ======================= */
-function collapse(k){closed.add(k);pendingClose=-1;sfx('boom');shake=Math.max(shake,.6);
+function collapse(k){closed.add(k);NAV=null;P.forEach(x=>{if(x.ai)x.ai.path=null});pendingClose=-1;sfx('boom');shake=Math.max(shake,.6);
  chunks[k].forEach((c,i)=>{const d=i*60+rnd()*200;setTimeout(()=>{let v=0;const f=()=>{v+=.04;c.position.y-=v;c.rotation.x+=.01;c.rotation.z+=.008;if(c.position.y>-60)requestAnimationFrame(f);else c.visible=false};f()},d)});
  OBST.forEach(o=>{if(o.reg===k){let v=0;const f=()=>{v+=.04;o.mesh.position.y-=v;if(o.mesh.position.y>-60)requestAnimationFrame(f);else o.mesh.visible=false};setTimeout(f,rnd()*800)}});
  for(let i=COINS.length-1;i>=0;i--)if(regionOf(COINS[i].x,COINS[i].z)===k)removeCoin(i);for(let i=CORES.length-1;i>=0;i--)if(regionOf(CORES[i].x,CORES[i].z)===k){scene.remove(CORES[i].g);CORES.splice(i,1)}
@@ -530,7 +575,7 @@ const upCost=l=>40+l*35;
 /* ======================= boot ======================= */
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.fov=innerHeight>innerWidth?62:48;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
-window.__rb={get P(){return P},get me(){return me},get S(){return S},get state(){return state},startMatch,endRound,openLab,makeQ,collapse,addCore,set roundT(v){roundT=v},get roundT(){return roundT},title};
+window.__rb={nearWall:(x,z)=>blocked(x,z,UR+.35),get P(){return P},get me(){return me},get S(){return S},get state(){return state},startMatch,endRound,openLab,makeQ,collapse,addCore,set roundT(v){roundT=v},get roundT(){return roundT},title};
 $('#load').hidden=true;title();requestAnimationFrame(frame);
 })();
 </script>
