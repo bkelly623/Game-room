@@ -165,6 +165,9 @@ function build(){const kids={},devices={};const seen=new Set();
   /* play time: the Game Room's own per-day log on each device (covers every game, including before tracking began) */
   K.dayGame={};K.last=0;
   for(const s of Object.values(K.snaps)){const L=s.log||{};for(const g in L){const e=L[g];if(!e)continue;K.last=Math.max(K.last,e.last||0);for(const d in (e.days||{})){(K.dayGame[d]=K.dayGame[d]||{})[g]=((K.dayGame[d]||{})[g]||0)+e.days[d]}}}
+  /* a game's own session timer backs up the log: if a device's log lost time (an old copy saved over it), use the larger of the two */
+  {const sd={};for(const e of K.ev)if(e.e==='sess'&&e.g){const d=dkey(e.t);(sd[d]=sd[d]||{})[e.g]=(sd[d][e.g]||0)+(+e.sec||0)}
+   for(const d in sd)for(const g in sd[d]){const m=K.dayGame[d]=K.dayGame[d]||{};if(sd[d][g]>(m[g]||0))m[g]=sd[d][g]}}
   K.ev.sort((a,b)=>a.t-b.t);for(const e of K.ev)K.last=Math.max(K.last,e.t);
   K.daySec=days.map(d=>Object.values(K.dayGame[d]||{}).reduce((a,b)=>a+b,0));
   K.sec=K.daySec.reduce((a,b)=>a+b,0);
