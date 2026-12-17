@@ -28,11 +28,11 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #me .row{display:flex;align-items:center;gap:8px}
 #coins{font:400 26px var(--hud);color:var(--gold)}
 #carry{font:400 16px var(--hud);color:#FFE9A8;margin-left:6px}
-#batb{position:relative;height:16px;border-radius:9px;background:#0B1033;overflow:hidden;margin-top:6px;border:2px solid #000}#batb i{display:block;height:100%;background:linear-gradient(90deg,#38E8FF,#B6FF5A);transition:width .2s}#batb span{position:absolute;inset:0;font:900 10px var(--ui);letter-spacing:.12em;line-height:12px;text-align:center;color:#fff;text-shadow:0 1px 0 #000}
+#batb{position:relative;height:16px;border-radius:9px;background:#0B1033;overflow:hidden;margin-top:6px;border:2px solid #000}#batb i{display:block;height:100%;background:linear-gradient(90deg,#FF9F1C,#FFD23F,#FF4FA3);transition:width .4s}#batb span{position:absolute;inset:0;font:900 10px var(--ui);letter-spacing:.12em;line-height:12px;text-align:center;color:#fff;text-shadow:0 1px 0 #000}
 #batb.low i{background:linear-gradient(90deg,#FF5A5A,#FFB15A);animation:pulse .4s infinite alternate}
 .act{pointer-events:auto;position:absolute;width:88px;height:88px;border-radius:50%;border:4px solid #fff;font:400 13px var(--hud);color:#fff;text-shadow:0 2px 0 #000;box-shadow:0 6px 0 rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.4);cursor:pointer}
 .act b{display:block;font-size:30px;line-height:1}
-#bankB{right:calc(env(safe-area-inset-right,0px) + 130px);bottom:calc(env(safe-area-inset-bottom,0px) + 26px);background:radial-gradient(circle at 35% 30%,#FFE27A,#E0A21E)}
+#bankB{right:calc(env(safe-area-inset-right,0px) + 130px);bottom:calc(env(safe-area-inset-bottom,0px) + 26px);width:104px;height:104px;background:radial-gradient(circle at 35% 30%,#FFB0D8,#D6227A)}
 #chgB{right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 136px);background:radial-gradient(circle at 35% 30%,#B6FF5A,#2FA35A)}
 .act.hot{animation:hot .5s infinite alternate}@keyframes hot{to{transform:scale(1.12)}}
 .act.wait{filter:grayscale(1) brightness(.7)}
@@ -107,15 +107,15 @@ table.res tr.out td{color:#FF8A8A}
 <div id="load">Building robots…</div>
 <div id="hud" hidden>
  <div id="timer">1:00<small>ROUND 1</small></div>
- <div id="me"><div class="row"><span style="font-size:24px">🏦</span><span id="coins">0</span><span id="carry" title="Carried coins: answer a question to bank them"></span><span style="margin-left:auto;font-size:13px;color:#C9D2FF" id="place">#1</span></div><div id="hpb"><i style="width:100%"></i></div><div id="batb" title="Brain Battery: your blaster runs on right answers"><i style="width:100%"></i><span>🧠 BRAIN BATTERY</span></div><div id="pw"></div></div>
+ <div id="me"><div class="row"><span style="font-size:24px">🪙</span><span id="coins">0</span><span id="carry"></span><span style="margin-left:auto;font-size:13px;color:#C9D2FF" id="place">#1</span></div><div id="hpb"><i style="width:100%"></i></div><div id="batb" title="Gun level: answer questions to upgrade"><i style="width:20%"></i><span id="gunTxt">🔫 GUN LEVEL 1</span></div><div id="pw"></div></div>
  <canvas id="mini" width="264" height="264"></canvas>
  <div id="board"></div>
  <div id="banner"></div>
  <div id="toast"></div>
  <div id="arrow" hidden>⚡</div>
  <div id="joy" hidden><i></i></div>
- <button id="morph"><b>⚪</b>ROLL</button><button id="bankB" class="act" hidden><b>🏦</b>BANK</button><button id="chgB" class="act" hidden><b>⚡</b>RECHARGE</button>
- <div id="keys">Move: WASD / arrows · Roll: SPACE · Bank coins: B · Recharge: R · Your bot shoots by itself</div>
+ <button id="morph"><b>⚪</b>ROLL</button><button id="bankB" class="act" hidden><b>⬆️</b>UPGRADE</button><button id="chgB" class="act" hidden></button>
+ <div id="keys">Move: WASD / arrows · Roll: SPACE · Upgrade gun: U · Your bot shoots by itself</div>
 </div>
 <div id="title" class="scr" hidden></div>
 <div id="lab" class="scr" hidden></div>
@@ -328,21 +328,21 @@ const beamMat=new THREE.MeshBasicMaterial({color:0x9FF8FF,transparent:true,opaci
 const NAMES=['Bolt Bucket','Sir Clanksalot','Rusty McGee','Waffle Iron','Captain Sprocket','Beep Boop','Turbo Toaster','Gizmo Gary','Noodle-9','Prof. Piston','Clunk Norris','Robo Ross','Sparky Pants','Tin Can Tina','Mega Muffin'];
 const BOTPAINT=['#FF4F4F','#FFD23F','#3EE68A','#B45CFF','#FF8A1F','#FF4FA3','#1FD6C8','#E8ECF5','#9AE62E','#00B3FF','#C9A227','#FF2E63'];
 let P=[],me=null,round=0,roundT=0,state='title',paused=false,closed=new Set(),pendingClose=-1,closeAt=0,coreT=0,coinT=0,last=performance.now(),lab={};
-const ROUNDS=[{t:75,keep:6},{t:70,keep:4},{t:65,keep:2},{t:60,keep:1}];
+const ROUNDS=[{t:75,keep:7},{t:70,keep:5},{t:65,keep:3},{t:60,keep:1}];
 function mkPlayer(o){const w=WEAPONS[o.type];const v=buildBot(o.paint,o.type,o.name,o.me);return Object.assign({x:0,z:0,vx:0,vz:0,face:0,aim:0,hp:100,maxHp:100,coins:0,total:0,marble:false,morphCd:0,morphT:0,fireCd:0,dead:false,out:false,respawn:0,slow:0,v,deaths:0,kills:0,ai:{t:0,goal:null,flee:false},pw:{},up:{},speedMul:1},o,{w})}
 let qStart=0,okStart=0;
 function startMatch(){NAV=null;qStart=S.q;okStart=S.ok;P.forEach(p=>scene.remove(p.v.root));P=[];closed=new Set();fences.forEach(f=>arena.remove(f));fences.length=0;REG.forEach((R,k)=>chunks[k].forEach(c=>{c.position.y=-1.5;c.rotation.set(0,0,0);c.visible=true}));OBST.forEach(o=>{o.mesh.visible=true;o.mesh.position.y=0});
  COINS.splice(0).forEach(c=>scene.remove(c.m));CORES.splice(0).forEach(c=>scene.remove(c.g));
- const lvl=S.wl[S.sel]||1;me=mkPlayer({me:true,name:'YOU',paint:S.paint,type:S.sel,rar:rarOf(lvl),wlv:lvl});P.push(me);
+ const lvl=S.wl[S.sel]||1;me=mkPlayer({me:true,name:'YOU',paint:S.paint,type:S.sel,rar:rarOf(lvl),wlv:lvl});me.gunLv=1;P.push(me);
  const names=NAMES.slice().sort(()=>rnd()-.5);const plv=S.lvl;
- for(let i=0;i<9;i++){const type=pick(WORDER.slice(0,Math.min(5,2+Math.floor(plv/2))));const r=Math.min(3,Math.max(0,Math.floor(rnd()*(1+plv/4))));P.push(mkPlayer({name:names[i],paint:BOTPAINT[i%BOTPAINT.length],type,rar:r,wlv:1+r*3,skill:.35+rnd()*.25+Math.min(.25,plv*.02)}))}
+ for(let i=0;i<9;i++){const type=pick(WORDER.slice(0,Math.min(5,2+Math.floor(plv/2))));const r=Math.min(3,Math.max(0,Math.floor(rnd()*(1+plv/4))));P.push(mkPlayer({name:names[i],paint:BOTPAINT[i%BOTPAINT.length],type,rar:r,wlv:1+r*3,skill:.18+rnd()*.2+Math.min(.2,plv*.015)}))}
  lab={dmg:1,hp:0,spd:1,mag:1,rate:1,regen:1,spiky:false,vault:false,got:[]};round=0;startRound()}
 function spawnPos(){for(let k=0;k<60;k++){const s=pick(SPOTS);if(s.reg>=0&&closed.has(s.reg))continue;const x=s.x+ri(-3,3),z=s.z+ri(-3,3);if(!blocked(x,z,1.3)&&!P.some(p=>!p.out&&!p.dead&&Math.hypot(p.x-x,p.z-z)<6))return{x,z}}return{x:ri(-6,6),z:ri(-6,6)}}
 let warned15=0;
 function startRound(){warned15=0;const R=ROUNDS[round];roundT=R.t;state='count';coreT=12;coinT=0;
- P.forEach(p=>{if(p.out){p.v.root.visible=false;return}p.coins=0;p.carry=0;p.bankT=3+rnd()*4;p.bat=1;p.dead=false;p.marble=false;setMarble(p,false,true);p.maxHp=100+(p.me?lab.hp:round*8);p.hp=p.maxHp;const s=spawnPos();p.x=s.x;p.z=s.z;p.v.root.visible=true;p.pw={}});
+ P.forEach(p=>{if(p.out){p.v.root.visible=false;return}p.coins=0;p.carry=0;p.bankT=3+rnd()*4;p.bat=1;p.dead=false;p.marble=false;setMarble(p,false,true);p.maxHp=p.me?140+lab.hp:90+round*8;p.hp=p.maxHp;const s=spawnPos();p.x=s.x;p.z=s.z;p.v.root.visible=true;p.pw={}});
  COINS.splice(0).forEach(c=>scene.remove(c.m));DROPS.splice(0).forEach(d=>scene.remove(d.b));coinWave(26)
- $('#hud').hidden=false;banner(`ROUND ${round+1}`,round===3?'FINAL ROUND! Most coins wins it all!':`Grab coins, then BANK them with a right answer. Bottom ${aliveCount()-R.keep} get knocked out!`);sfx('horn');
+ $('#hud').hidden=false;banner(`ROUND ${round+1}`,round===3?'FINAL ROUND! Most coins wins it all!':`Grab the most coins! Tap ⬆️ UPGRADE and answer questions to power up your gun. Bottom ${aliveCount()-R.keep} get knocked out.`);sfx('horn');
  let n=3;const cd=()=>{if(n>0){banner(String(n),'');n--;setTimeout(cd,750)}else{banner('GO!','');setTimeout(()=>banner('',''),600);state='play'}};setTimeout(cd,1700)}
 const aliveCount=()=>P.filter(p=>!p.out).length;
 function banner(t,s){const b=$('#banner');b.innerHTML=t?`${esc(t)}${s?`<small>${esc(s)}</small>`:''}`:'';}
@@ -371,39 +371,41 @@ function moveUnit(p,dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.5
 function losClear(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/1.2);for(let i=1;i<n;i++){const t=i/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;for(const o of OBST){if(o.reg>=0&&closed.has(o.reg))continue;if(o.r?Math.hypot(x-o.x,z-o.z)<o.r*.8:(Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd))return false}}return true}
 
 /* ======================= combat ======================= */
-const dmgMul=p=>(1+.06*((p.wlv||1)-1))*[1,1.12,1.25,1.4][p.rar||0]*(p.me?lab.dmg:1+round*.06)*(p.pw.over>0?2:1);
+const dmgMul=p=>(1+.06*((p.wlv||1)-1))*[1,1.12,1.25,1.4][p.rar||0]*(p.me?lab.dmg*(1+.22*((p.gunLv||1)-1)):(.7+round*.07))*(p.pw.over>0?2:1);
 function setMarble(p,on,silent){p.marble=on;p.v.bot.visible=!on;p.v.ball.visible=on;if(!silent){sfx(on?'morph':'unmorph');flash(p.x,1.2,p.z,on?0x7FF5FF:0xFFFFFF,4,.25);for(let i=0;i<1;i++)spark(p.x,1.2,p.z,0x7FF5FF,10,8,.6,.5)}p.morphT=.3}
 /* 🏦 BANK: carried coins only count once banked, and banking takes a right answer */
 let bankLock=0,chgLock=0,qBusy=false;
-async function bank(){if(!me||me.dead||state!=='play'||qBusy||!(me.carry>0))return;if(performance.now()<bankLock){toast('🏦 The vault is resetting. Try again in a moment.');return}
- qBusy=true;const n=me.carry;const ok=await ask(makeQ(),`🏦 BANK ${n} COIN${n>1?'S':''}`,'Answer right to lock them in your vault where nobody can steal them.');qBusy=false;
- if(ok){const bonus=n>=10?Math.round(n*.2):0;me.coins+=me.carry+bonus;popText(`🏦 +${me.carry+bonus}`);if(bonus)toast(`Big deposit bonus: +${bonus}!`);me.carry=0;sfx('power')}
- else{bankLock=performance.now()+4000;toast('🏦 Vault stayed locked. Your coins are still in your pockets. Careful!')}}
-/* ⚡ RECHARGE: the blaster runs on the Brain Battery */
-async function recharge(){if(!me||me.dead||state!=='play'||qBusy||me.bat>=.98)return;if(performance.now()<chgLock){toast('⚡ Recharger cooling down…');return}
- qBusy=true;const ok=await ask(makeQ(),'⚡ RECHARGE YOUR BRAIN BATTERY','Right answer = full battery. Fire away!');qBusy=false;
- if(ok){me.bat=1;sfx('power');flash(me.x,1.5,me.z,0x38E8FF,6,.3);me.streakQ=(me.streakQ||0)+1;if(me.streakQ>=3){me.streakQ=0;me.pw.over=8;banner('🔥 BRAIN BLAST!','3 right in a row: double damage for 8 seconds!');setTimeout(()=>banner('',''),1600)}}
- else{me.streakQ=0;chgLock=performance.now()+3000;toast('⚡ Recharge failed. Try again in 3 seconds.')}}
+const GUNMAX=5;
+async function coinBonus(){if(!me||me.dead||state!=='play'||qBusy)return;qBusy=true;const ok=await ask(makeQ(),'💰 COIN BONUS!','Answer right to DOUBLE your last 5 coins!');qBusy=false;
+ if(ok){me.coins+=5;popText('+5 BONUS');sfx('coin');spark(me.x,2,me.z,0xFFD23F,14,8,.7,.6)}else toast('No bonus this time. Next one comes after 5 more coins!')}
+async function bank(){if(!me||me.dead||state!=='play'||qBusy)return;if(performance.now()<bankLock){toast('⬆️ Upgrade station cooling down…');return}
+ qBusy=true;const max=me.gunLv>=GUNMAX;const ok=await ask(makeQ(),max?'🔥 OVERDRIVE':`⬆️ UPGRADE YOUR GUN TO LEVEL ${me.gunLv+1}`,max?'Right answer = double damage for 10 seconds!':'Right answer = a stronger gun. Keep going all the way to level 5!');qBusy=false;
+ if(ok){if(max){me.pw.over=10;banner('🔥 OVERDRIVE!','Double damage for 10 seconds');bankLock=performance.now()+6000}else{me.gunLv++;gunLook();const perk=['','','Faster shots!','DOUBLE SHOT!','Bigger hits!','TRIPLE SHOT!'][me.gunLv];banner(`🔫 GUN LEVEL ${me.gunLv}!`,perk)}
+  sfx('power');flash(me.x,1.5,me.z,0xFF4FA3,7,.35);setTimeout(()=>banner('',''),1500)}
+ else{bankLock=performance.now()+4000;toast('⬆️ Upgrade failed. Try again in 4 seconds.')}}
+/* the gun visibly grows with each level */
+function gunLook(){const g=me.v.gun;g.scale.setScalar(1+(me.gunLv-1)*.18);const col=[0x9FF8FF,0x9FF8FF,0x7DFF9A,0xFFE27A,0xFF9F1C,0xFF4FA3][me.gunLv];bulMats.me.color.setHex(col)}
+async function recharge(){}
 /* knocked out? answer one to jump straight back in with a shield */
 async function respawnQ(){if(qBusy||state!=='play')return;qBusy=true;const ok=await ask(makeQ(),'💥 QUICK COMEBACK','Right answer = respawn NOW with a shield!');qBusy=false;
- if(ok&&me.dead&&state==='play'){me.respawn=0;me.pw.shield=4;me.bat=1}else if(me.dead)me.respawn=Math.max(me.respawn,2.5)}
+ if(ok&&me.dead&&state==='play'){me.respawn=0;me.pw.shield=4}else if(me.dead)me.respawn=Math.max(me.respawn,2.5)}
 $('#bankB').addEventListener('pointerdown',e=>{e.stopPropagation();ac();bank()});$('#chgB').addEventListener('pointerdown',e=>{e.stopPropagation();ac();recharge()});
-addEventListener('keydown',e=>{if(state!=='play'||qOpen)return;if(e.code==='KeyB')bank();if(e.code==='KeyR')recharge()});
+addEventListener('keydown',e=>{if(state!=='play'||qOpen)return;if(e.code==='KeyU'||e.code==='KeyB')bank()});
 function tryMorph(p){if(p.dead||p.morphCd>0)return;setMarble(p,!p.marble);p.morphCd=p.me&&lab.regen>1?.6:1}
-function damage(t,amt,src){if(t.dead||t.out||state!=='play')return;if(t.pw.shield>0)amt*=.25;if(t.marble)amt*=.5;t.hp-=amt;
+function damage(t,amt,src){if(t.dead||t.out||state!=='play')return;if(t.me&&src&&!src.me){const R=ranked();if(R.indexOf(t)>=ROUNDS[round].keep)amt*=.65;else amt*=.85}if(t.pw.shield>0)amt*=.25;if(t.marble)amt*=.5;t.hp-=amt;
  if(t.me){shake=Math.min(1,shake+.25);hitFlash=.25}
  /* every hit knocks coins loose: that's how coins get stolen */
- t.hitAcc=(t.hitAcc||0)+amt;while(t.hitAcc>=18&&(t.carry||0)>0){t.hitAcc-=18;t.carry--;const a=rnd()*6.28;addCoin(t.x,t.z,1,Math.cos(a)*5,Math.sin(a)*5)}
+ t.hitAcc=(t.hitAcc||0)+amt;while(t.hitAcc>=30&&t.coins>0){t.hitAcc-=30;t.coins--;const a=rnd()*6.28;addCoin(t.x,t.z,1,Math.cos(a)*5,Math.sin(a)*5)}
  if(t.hp<=0)kill(t,src)}
 function kill(t,src){t.dead=true;t.respawn=3;t.deaths++;if(src)src.kills++;sfx('die');shake=t.me?1:Math.max(shake,.3);flash(t.x,1.5,t.z,0xFFA040,9,.45);spark(t.x,1.5,t.z,0xFF7A2A,26,14,1.1,.9);spark(t.x,1.5,t.z,0xFFE27A,14,10,.7,.7);
- const lose=Math.ceil((t.carry||0)*(t.me&&lab.vault?.5:1));for(let i=0;i<Math.min(lose,30);i++){const a=rnd()*6.28,s=4+rnd()*6;addCoin(t.x,t.z,1,Math.cos(a)*s,Math.sin(a)*s)}if(lose>30)addCoin(t.x,t.z,lose-30,0,0);t.carry=(t.carry||0)-lose;t.v.root.visible=false;
+ const lose=Math.ceil(t.coins*(t.me&&lab.vault?.15:.3));for(let i=0;i<Math.min(lose,30);i++){const a=rnd()*6.28,s=4+rnd()*6;addCoin(t.x,t.z,1,Math.cos(a)*s,Math.sin(a)*s)}if(lose>30)addCoin(t.x,t.z,lose-30,0,0);t.coins-=lose;t.v.root.visible=false;
  if(t.me)toast(src?`💥 ${src.name} knocked you out and grabbed your coins! Back in 3…`:'💥 Knocked out! Back in 3…');else if(src&&src.me)toast(`💥 You knocked out ${t.name}! Grab the coins!`)}
 function fire(p,tgt){const w=p.w,mul=dmgMul(p);const ang=Math.atan2(tgt.x-p.x,tgt.z-p.z);p.aim=ang;const gx=p.x+Math.sin(ang)*1.3+Math.cos(ang)*.7,gz=p.z+Math.cos(ang)*1.3-Math.sin(ang)*.7;
  const miss=p.me?0:(1-p.skill)*.22;
  if(w.beam){const d=Math.hypot(tgt.x-p.x,tgt.z-p.z);const hit=rnd()>miss*1.5;const len=hit?d:Math.min(w.range,d+4);const m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,len,6),beamMat.clone());m.rotation.x=Math.PI/2;
    const bg=new THREE.Group();bg.add(m);m.position.z=len/2;bg.position.set(gx,1.65,gz);bg.rotation.y=ang+(hit?0:(rnd()-.5)*.3);scene.add(bg);
    setTimeout(()=>scene.remove(bg),130);if(hit){damage(tgt,w.dmg*mul,p);spark(tgt.x,1.6,tgt.z,0x9FF8FF,6,6,.5,.3)}if(p.me||near2(p))sfx('laser');return}
- const n=w.pellets||1;for(let i=0;i<n;i++){const sp=(w.spread||0)*(n>1?(i/(n-1)-.5)*2:(rnd()-.5))+(rnd()-.5)*miss;const a=ang+sp;
+ const extra=p.me?((p.gunLv||1)>=5?2:(p.gunLv||1)>=3?1:0):0;const n=(w.pellets||1)+extra*(w.pellets?2:1);for(let i=0;i<n;i++){const sp=(w.spread||0)*(n>1?(i/(n-1)-.5)*2:(rnd()-.5))+(rnd()-.5)*miss+(!w.pellets&&extra?(i-(n-1)/2)*.09:0);const a=ang+sp;
   const isR=!!w.aoe;const m=new THREE.Mesh(isR?rocketGeo:bulGeo,isR?metal:(p.me?bulMats.me:bulMats.foe));m.position.set(gx,1.65,gz);m.rotation.y=a;scene.add(m);
   const b={m,x:gx,z:gz,vx:Math.sin(a)*w.spd,vz:Math.cos(a)*w.spd,life:w.range/w.spd*1.15,own:p,dmg:w.dmg*mul,aoe:w.aoe||0,slow:w.slow||0};BUL.push(b)}
  if(p.me||near2(p))sfx(w.aoe?'boom':p.type==='minigun'?'buzz':'shot');if(p.v.gun.userData.spin)p.v.gun.userData.spin.rotation.z+=.6;
@@ -437,7 +439,7 @@ function botThink(p,dt){const A=p.ai;A.t-=dt;p.bankT=(p.bankT||4)-dt;if(p.bankT<
   let goal=null,bs=-1e9;
   for(const c of COINS){const d=Math.hypot(c.x-p.x,c.z-p.z);const s=c.val*12-d;if(s>bs){bs=s;goal={x:c.x,z:c.z}}}
   for(const c of CORES){const d=Math.hypot(c.x-p.x,c.z-p.z);const s=30-d;if(s>bs){bs=s;goal={x:c.x,z:c.z}}}
-  if(!low&&!p.marble)for(const t of P){if(t===p||t.dead||t.out)continue;const d=Math.hypot(t.x-p.x,t.z-p.z);const s=(t.carry||0)*2.6+(t.me?4:0)-d*.9-(t.hp/t.maxHp)*8;if(s>bs&&d<30){bs=s;goal={x:t.x,z:t.z,t}}}
+  if(!low&&!p.marble)for(const t of P){if(t===p||t.dead||t.out)continue;const d=Math.hypot(t.x-p.x,t.z-p.z);const s=t.coins*1.2-d*1.1-(t.hp/t.maxHp)*8;if(s>bs&&d<30){bs=s;goal={x:t.x,z:t.z,t}}}
   if(pendingClose>=0&&regionOf(p.x,p.z)===pendingClose)goal={x:0,z:0};
   const ng=goal||A.goal&&!A.goal.t&&Math.hypot(A.goal.x-p.x,A.goal.z-p.z)>4&&A.goal||(()=>{const sp=pick(SPOTS.filter(x=>x.reg<0||!closed.has(x.reg)));return{x:sp.x,z:sp.z}})();
   if(!A.goal||Math.hypot(ng.x-A.goal.x,ng.z-A.goal.z)>3||!A.path){A.path=null}A.goal=ng}
@@ -474,13 +476,13 @@ function tick(dt){
   if(round>0&&pendingClose>=0&&performance.now()>closeAt)collapse(pendingClose);
   coinT-=dt;if(coinT<=0){coinT=4.5-round*.4;if(COINS.length<55)coinWave(4+round)}
   coreT-=dt;if(coreT<=0&&CORES.length<1){coreT=16+rnd()*6;addCore()}
-  if(!warned15&&roundT<15){warned15=1;if(me&&me.carry>0){banner('🏦 BANK YOUR COINS!','Only banked coins count when the round ends!');setTimeout(()=>banner('',''),2200);sfx('horn')}}
   if(roundT<=0){endRound();return}}
  if(state!=='play'&&state!=='count')return;
  for(const p of P){if(p.out)continue;
   if(p.dead){if(p.me&&state==='play'&&!p.cbAsked&&p.respawn<2.6){p.cbAsked=1;respawnQ()}if(state==='play'){p.respawn-=dt;if(p.respawn<=0){const s=spawnPos();p.x=s.x;p.z=s.z;p.dead=false;p.cbAsked=0;p.hp=p.maxHp;p.marble=false;setMarble(p,false,true);p.v.root.visible=true;flash(p.x,1.5,p.z,0x7FF5FF,6,.4)}}continue}
   p.morphCd-=dt;p.fireCd-=dt;p.slow-=dt;p.morphT=Math.max(0,p.morphT-dt);for(const k in p.pw)p.pw[k]-=dt;
   if(state!=='play'){p.vx=p.vz=0}
+  else if(p.me&&window.__auto){botThink(p,dt)}
   else if(p.me){let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.dx,iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.dy;const L=Math.hypot(ix,iz);if(L>1){ix/=L;iz/=L}
    const sp=(p.marble?15:9.5)*lab.spd*(p.slow>0?.6:1);const acc=p.marble?3.2:12;p.vx+=(ix*sp-p.vx)*Math.min(1,dt*acc);p.vz+=(iz*sp-p.vz)*Math.min(1,dt*acc)}
   else botThink(p,dt);
@@ -489,13 +491,13 @@ function tick(dt){
    if(p.me&&lab.spiky)for(const t of P){if(t===p||t.dead||t.out)continue;if(Math.hypot(t.x-p.x,t.z-p.z)<2.4&&(t.spikeT||0)<=0){t.spikeT=.5;damage(t,12,p);spark(t.x,1.2,t.z,0x7FF5FF,6,6,.5,.3)}}}
   else{p.hp=Math.min(p.maxHp,p.hp+dt*1.2);const tgt=state==='play'?nearestEnemy(p,p.w.range):null;
    if(p.me){tgtRing.visible=!!tgt;if(tgt){tgtRing.position.x=tgt.x;tgtRing.position.z=tgt.z;tgtRing.rotation.z+=dt*3}}
-   if(tgt&&p.me&&p.bat<=0){p.aim=Math.atan2(tgt.x-p.x,tgt.z-p.z);if(!p.batWarn){p.batWarn=1;toast('🧠 Brain Battery empty! Tap ⚡ RECHARGE (or press R) and answer to shoot again.');sfx('bad')}}
-   else if(tgt){p.aim=Math.atan2(tgt.x-p.x,tgt.z-p.z);if(p.fireCd<=0){if(p.me){p.bat=Math.max(0,p.bat-1/(p.w.rate*(lab.rate||1)*18));if(p.bat>0)p.batWarn=0}p.fireCd=1/(p.w.rate*(p.me?lab.rate:1));fire(p,tgt)}}
+   if(false){p.aim=Math.atan2(tgt.x-p.x,tgt.z-p.z);if(!p.batWarn){p.batWarn=1;toast('🧠 Brain Battery empty! Tap ⚡ RECHARGE (or press R) and answer to shoot again.');sfx('bad')}}
+   else if(tgt){p.aim=Math.atan2(tgt.x-p.x,tgt.z-p.z);if(p.fireCd<=0){p.fireCd=1/(p.w.rate*(p.me?lab.rate*(1+.15*((p.gunLv||1)-1)):1));fire(p,tgt)}}
    else{const sp=Math.hypot(p.vx,p.vz);if(sp>.5)p.aim=Math.atan2(p.vx,p.vz)}}
   for(const t of P)if(t.spikeT>0)t.spikeT-=dt/ P.length;
   /* coins */
-  const mag=(p.pw.magnet>0?9:2)*(p.me?lab.mag:1);
-  for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];if(c.vy||c.y>1.2||c.t<.35)continue;const d=Math.hypot(c.x-p.x,c.z-p.z);if(d<mag&&d>1.4){c.x+=(p.x-c.x)/d*dt*18;c.z+=(p.z-c.z)/d*dt*18}if(d<1.6){p.carry=(p.carry||0)+c.val;p.total+=c.val;if(p.me){sfx('coin');spark(c.x,1.2,c.z,0xFFD23F,5,5,.45,.35);popText('+'+c.val)}removeCoin(i)}}
+  const mag=(p.pw.magnet>0?9:p.me?3.5:2)*(p.me?lab.mag:1);
+  for(let i=COINS.length-1;i>=0;i--){const c=COINS[i];if(c.vy||c.y>1.2||c.t<.35)continue;const d=Math.hypot(c.x-p.x,c.z-p.z);if(d<mag&&d>1.4){c.x+=(p.x-c.x)/d*dt*18;c.z+=(p.z-c.z)/d*dt*18}if(d<1.6){p.coins+=c.val;p.total+=c.val;if(p.me){p.sinceQ=(p.sinceQ||0)+c.val;if(p.sinceQ>=5){p.sinceQ=0;setTimeout(coinBonus,250)}}if(p.me){sfx('coin');spark(c.x,1.2,c.z,0xFFD23F,5,5,.45,.35);popText('+'+c.val)}removeCoin(i)}}
   if(p.me)for(let i=CORES.length-1;i>=0;i--){if(Math.hypot(CORES[i].x-p.x,CORES[i].z-p.z)<2.2){hitCore(i);break}}
   else for(let i=CORES.length-1;i>=0;i--){if(Math.hypot(CORES[i].x-p.x,CORES[i].z-p.z)<2.2){const c=CORES[i];scene.remove(c.g);CORES.splice(i,1);if(rnd()<.55){const pw=pick(POWERS);if(pw.k==='jack')p.coins+=15;else p.pw[pw.k]=pw.t}break}}
   /* falling into a collapsing region */
@@ -528,12 +530,12 @@ const mini=$('#mini').getContext('2d');
 function ranked(){return P.filter(p=>!p.out).sort((a,b)=>b.coins-a.coins||a.deaths-b.deaths)}
 let hudT=0;function hud(t){hudT++;
  const m=Math.max(0,Math.ceil(roundT));$('#timer').innerHTML=`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}<small>ROUND ${round+1} OF 4</small>`;$('#timer').classList.toggle('warn',m<=10&&state==='play');
- $('#coins').textContent=me.coins;$('#carry').textContent=me.carry?`+${me.carry} carried`:'';$('#batb i').style.width=Math.max(0,me.bat*100)+'%';$('#batb').classList.toggle('low',me.bat<.25);
- const bb=$('#bankB'),cb=$('#chgB');bb.hidden=!(me.carry>0)||me.dead;bb.innerHTML=`<b>🏦</b>BANK ${me.carry||''}`;bb.classList.toggle('hot',me.carry>=6||roundT<15&&me.carry>0);bb.classList.toggle('wait',performance.now()<bankLock);cb.hidden=me.bat>.6||me.dead;cb.classList.toggle('hot',me.bat<.25);cb.classList.toggle('wait',performance.now()<chgLock);$('#hpb i').style.width=Math.max(0,me.hp/me.maxHp*100)+'%';
+ $('#coins').textContent=me.coins;$('#carry').textContent='';$('#batb i').style.width=(me.gunLv/GUNMAX*100)+'%';$('#gunTxt').textContent=me.gunLv>=GUNMAX?'🔫 GUN MAXED · tap ⬆️ for OVERDRIVE':`🔫 GUN LEVEL ${me.gunLv} of ${GUNMAX}`;
+ const bb=$('#bankB'),cb=$('#chgB');cb.hidden=true;bb.hidden=me.dead;bb.innerHTML=me.gunLv>=GUNMAX?'<b>🔥</b>OVERDRIVE':`<b>⬆️</b>UPGRADE<br>GUN`;bb.classList.toggle('hot',me.gunLv<3&&performance.now()>bankLock);bb.classList.toggle('wait',performance.now()<bankLock);
  const pw=[];if(me.pw.over>0)pw.push(`🔥 Overdrive ${Math.ceil(me.pw.over)}s`);if(me.pw.shield>0)pw.push(`🛡️ Shield ${Math.ceil(me.pw.shield)}s`);if(me.pw.magnet>0)pw.push(`🧲 Magnet ${Math.ceil(me.pw.magnet)}s`);if(me.marble)pw.push('⚪ Marble: healing fast, can\'t shoot');$('#pw').textContent=pw.join(' · ');
  const mb=$('#morph');mb.classList.toggle('cd',me.morphCd>0);mb.innerHTML=me.marble?'<b>🤖</b>ROBOT':'<b>⚪</b>ROLL';
  if(hudT%6===0){const R=ranked(),keep=ROUNDS[round].keep;const pos=R.indexOf(me)+1;$('#place').textContent=`#${pos} of ${R.length}`;$('#place').style.color=pos<=keep?'#3EE68A':'#FF8A8A';
-  $('#board').innerHTML=R.map((p,i)=>`<div class="${p.me?'you':''}${i===keep&&keep<R.length?' cut':''}"><span>${i+1}. ${esc(p.name)}</span><b>🏦${p.coins}${p.carry?`<small style="color:#AAB4E8;font-size:10px"> +${p.carry}</small>`:''}</b></div>`).join('')}
+  $('#board').innerHTML=R.map((p,i)=>`<div class="${p.me?'you':''}${i===keep&&keep<R.length?' cut':''}"><span>${i+1}. ${esc(p.name)}</span><b>🪙${p.coins}</b></div>`).join('')}
  /* minimap */
  const W=264,sc=W/(HALF*2);mini.clearRect(0,0,W,W);REG.forEach((R,k)=>{mini.fillStyle=closed.has(k)?'rgba(0,0,0,.6)':pendingClose===k&&Math.floor(t*4)%2?'#FF3A6A':R.c;mini.globalAlpha=.75;mini.fillRect(R.sx>0?W/2:0,R.sz>0?W/2:0,W/2,W/2)});mini.globalAlpha=1;
  mini.fillStyle='#4B5BD6';mini.beginPath();mini.arc(W/2,W/2,PLAZA*sc,0,7);mini.fill();
@@ -559,7 +561,7 @@ function showResults(R,keep,meOut,won){$('#hud').hidden=true;const el=$('#res');
  $('#resGo').onclick=()=>{el.hidden=true;if(meOut||won)rewards(won);else openLab()}}
 const LABUP=[{k:'dmg',n:'Overclocked Barrel',em:'🔥',d:'+25% damage',f:()=>lab.dmg*=1.25},{k:'hp',n:'Titan Plating',em:'🛡️',d:'+30 max health',f:()=>lab.hp+=30},{k:'spd',n:'Turbo Wheels',em:'⚡',d:'+12% speed',f:()=>lab.spd*=1.12},
  {k:'mag',n:'Coin Magnet',em:'🧲',d:'Grab coins from twice as far',f:()=>lab.mag*=2},{k:'rate',n:'Rapid Loader',em:'🌀',d:'+25% fire rate',f:()=>lab.rate*=1.25},{k:'regen',n:'Quick Change',em:'⚪',d:'Marble heals 60% faster and morphs quicker',f:()=>lab.regen*=1.6},
- {k:'spiky',n:'Spiky Marble',em:'🦔',d:'Your marble hurts anyone you roll into',f:()=>lab.spiky=true,once:true},{k:'vault',n:'Coin Vault',em:'🏦',d:'Keep half your carried coins when knocked out',f:()=>lab.vault=true,once:true}];
+ {k:'spiky',n:'Spiky Marble',em:'🦔',d:'Your marble hurts anyone you roll into',f:()=>lab.spiky=true,once:true},{k:'vault',n:'Coin Vault',em:'🏦',d:'Drop only half as many coins when knocked out',f:()=>lab.vault=true,once:true}];
 function openLab(){const pool=LABUP.filter(u=>!(u.once&&lab.got.includes(u.k))).sort(()=>rnd()-.5).slice(0,3);let tries=3,wins=0;const tried=new Set();
  const el=$('#lab');el.hidden=false;
  const draw=()=>{el.innerHTML=`<div class="panel"><h2>🔧 Upgrade Lab</h2><p class="tag" style="text-align:left">Pick an upgrade, then answer the lock question to install it. You can install <b>2</b>. Each wrong answer fries that part.</p>
@@ -589,7 +591,7 @@ let preview=null;
 function title(){state='title';$('#hud').hidden=true;P.forEach(p=>scene.remove(p.v.root));P=[];me=null;COINS.splice(0).forEach(c=>scene.remove(c.m));CORES.splice(0).forEach(c=>scene.remove(c.g));
  if(preview)scene.remove(preview.root);preview=buildBot(S.paint,S.sel,'YOU',true);preview.root.position.set(0,0,0);preview.tag.visible=false;preview.hpFg.visible=false;preview.root.children.forEach(c=>{if(c.type==='Sprite')c.visible=false});
  const el=$('#title');el.hidden=false;const W=WEAPONS[S.sel],lv=S.wl[S.sel]||1,cost=upCost(lv),locked=S.lockUntil>Date.now();
- el.innerHTML=`<div class="panel"><div class="logo">ROLL BOTS</div><p class="tag">Battle robots that roll into marbles. Grab coins, bank them with right answers, keep your Brain Battery charged, and survive 4 rounds!</p>
+ el.innerHTML=`<div class="panel"><div class="logo">ROLL BOTS</div><p class="tag">Battle robots that roll into marbles. Grab coins, answer questions to upgrade your gun to level 5 and win coin bonuses, and survive 4 rounds!</p>
   <div class="statbar"><span>Level <b>${S.lvl}</b> (${S.xp}/${xpNeed(S.lvl)} XP)</span><span>⚙️ <b>${S.gears}</b> gears</span><span>🏆 <b>${S.wins}</b> wins</span><span>🧠 Math: <b>${esc(SK[focusSk()].n)}</b></span></div>
   <div class="center" style="margin:0 0 16px"><button class="btn" id="play" style="font-size:26px;padding:16px 40px">▶ BATTLE!</button></div>
   <h2>Weapon</h2><div class="grid">${WORDER.map(k=>{const w=WEAPONS[k],un=S.lvl>=w.lv,l=S.wl[k]||1;return`<div class="card${S.sel===k?' on':''}${un?'':' lock'}" data-w="${k}"><div class="em">${w.em}</div><b>${w.n}</b><small>${un?w.d:'Unlocks at level '+w.lv}</small>${un?`<span class="rar r${rarOf(l)}">${RAR[rarOf(l)]} · Lv ${l}</span>`:''}</div>`}).join('')}</div>
